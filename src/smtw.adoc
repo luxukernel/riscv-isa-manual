@@ -1,0 +1,92 @@
+[[smtw]]
+== "Smtw/Shtw" Timeout Wait Configuration, Version 0.1
+
+=== Introduction
+
+In virtualization scenario, to avoid virtual harts' idle loop, the host
+kernel or hypervisor usually sets hstatus.VTW=1, which causes virtual
+instruction excpetion when WFI or WRS instruction is called in virtual
+hart. Then the host kernel or hypervisor can schedule another thread.
+
+However, in many cases, virtual hart deliberately executes WFI or WRS
+instruction and knows such instructions will complete soon, for example
+when guest kernel or applications apply WRS to spinlock or DPDK polling
+to reduce bus pressure and save energy. In such cases, virtual insn
+exception is unnecessary and inefficient.
+
+This extension provides the ability to specify the bounded time limit
+that less-privileged modes than M mode or H mode are allowed to halt
+after executing WFI or WRS instructions. Illegal instruction or virtual
+instruction exception will only happen if WFI or WRS instruction does
+not complete in the specified bounded time limit.
+
+=== Machine Timeout Wait(mtw) Register
+
+The `mtw` register is a 64-bit read/write register and has 64-bit precision
+on all RV32 and RV64 systems. In RV32 only, accesses to the `mtw` CSR access
+the low 32 bits, while accesses to the `mtwh` CSR access the high 32 bits of
+`mtw`.
+
+The mtw register is dedicated for use by machine mode. It is used to specify
+the minimal bounded time limit that less-privileged mode is allowed to halt
+after executing WFI/WRS instructions.
+
+When mstatus.TW=0, the mtw register takes no effect.
+
+When mstatus.TW=1, then if WFI/WRS is executed in any less-privileged mode
+and does not complete within the bounded time limit specified by `mtw`, the
+WFI/WRS instruction causes an illegal instruction exception immediately or
+after an implementation-specific bounded time limit. When the value of `mtw`
+is 0, the WFI/WRS instruction executed in less-privileged modes behaves as
+if `mtw` register is not implemented and may cause an illegal instruction
+exception immediately or after an implementation-specific bounded time limit.
+
+The unit of `mtw` is same as `mtime` register.
+
+.Machine timeout wait register
+include::images/bytefield/mtw.edn[]
+
+=== Hypervisor Timeout Wait(htw) Register
+
+The `htw` register is a 64-bit read/write register and has 64-bit precision
+on all RV32 and RV64 systems. In RV32 only, accesses to the `htw` CSR access
+the low 32 bits, while accesses to the `htwh` CSR access the high 32 bits of
+`htw`.
+
+The `htw` register is dedicated for use by HS mode. It is used to specify
+the minimal bounded time limit that VS/VU mode is allowed to halt after
+executing WFI/WRS instructions.
+
+When hstatus.VTW=0, the `htw` register takes no effect.
+
+When hstatus.VTW=1, then if WFI is executed in VS mode or if WRS is executed
+in VS/VU mode and it does not complete within the bounded time limit
+specified by `htw`, the WFI/WRS instruction causes an virtual instruction
+exception immediately or after an implementation-specific bounded time limit.
+When the value of `htw` is 0, the WFI/WRS instruction executed in VS/VU mode
+behaves as if `htw` register is not implemented and may cause an virtual
+instruction exception immediately or after an implementation-specific
+bounded time limit.
+
+When both mstatus.TW=1 and hstatus.VTW=1, then if WFI is executed in VS mode
+or if WRS is executed in VS/VU mode, an virtual instruction exception is
+caused if `htw` time limit expires first; or an illegal instruction excpetion
+is caused if `mtw` time limit expires first.
+
+The unit of `htw` is same as `time` register.
+
+.Hypervisor timeout wait register
+include::images/bytefield/htw.edn[]
+
+[NOTE]
+====
+When mtw/htw is not available, the host kernel or hypervisor usually
+chooses a default bounded time limit to busy wait for waken events in HS
+mode, and adjust the time limit according to whether virtual hart becomes
+runnable in the time limit. Now with mtw/htw, the host kernel can set the
+bounded time limit to htw before entering VS mode. In an ideal situation the
+waken event will arrive soon in the bounded time limit, so the host kernel
+should never see the virtual instruction exception caused by WFI/WRS. When
+the host kernel does see such virtual instruction exceptions, then the time
+limit may be too small and the host kernel can choose to increase it.
+====

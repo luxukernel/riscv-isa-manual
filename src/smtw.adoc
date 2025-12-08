@@ -78,6 +78,13 @@ The unit of `htw` is same as `time` register.
 .Hypervisor timeout wait register
 include::images/bytefield/htw.edn[]
 
+If extension Smstateen is implemented together with Shtw, then Shtw also
+requires the SHTW bit in `mastateen0` to be implemented. If `mastateen0`.SHTW
+if 0, attempts to access `htw` or `htwh` in privilege modes less privileged
+than M-mode raise an illegal-instruction exception. If `mastateen0`.SHTW is
+1 or if extension Smstateen is not implemented, attempts to access `htw` or
+`htwh` when V=1 raise a virtual-instruction exception.
+
 [NOTE]
 ====
 When mtw/htw is not available, the host kernel or hypervisor usually
